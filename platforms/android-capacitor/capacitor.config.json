@@ -1,0 +1,14 @@
+{
+  "appId": "com.repairshop.app",
+  "appName": "إدارة مركز الصيانة",
+  "webDir": "../../dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0
+    }
+  }
+}

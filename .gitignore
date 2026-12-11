@@ -1,0 +1,12 @@
+node_modules/
+platforms/windows-electron/node_modules/
+release-win/
+android/app/build/
+android/.gradle/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example

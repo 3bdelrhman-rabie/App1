@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix إدارة مركز الصيانة والحسابات",
+  "description": "تطبيق إدارة مركز الصيانة: القطع والاستلامات، القوائم المخصصة، المصاريف، الحسابات وتقسيم النسب — يعمل بدون إنترنت مع Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

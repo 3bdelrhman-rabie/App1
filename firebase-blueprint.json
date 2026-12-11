@@ -1,0 +1,456 @@
+{
+  "entities": {
+    "ShopRoot": {
+      "title": "ShopRoot",
+      "description": "Root configuration, counters, and shop settings for an authenticated owner's multi-device shop.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schemaVersion": { "type": "integer" },
+        "lastIssuedSeq": { "type": "integer" },
+        "lastIssuedExpenseSeq": { "type": "integer" },
+        "driveRootId": { "type": "string", "maxLength": 200 },
+        "ownerPermissionId": { "type": "string", "maxLength": 128 },
+        "settings": { "type": "object" },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "schemaVersion", "lastIssuedSeq", "lastIssuedExpenseSeq", "settings", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ServiceRecordDoc": {
+      "title": "ServiceRecordDoc",
+      "description": "Device intake, repair workflow, pricing, line items, and delivery details synced in real time.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seq": { "type": "integer" },
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "draftUuid": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 200 },
+        "customerNameNormalized": { "type": "string", "maxLength": 200 },
+        "phone1": { "type": "string", "maxLength": 40 },
+        "phone1Normalized": { "type": "string", "maxLength": 40 },
+        "phone2": { "type": "string", "maxLength": 40 },
+        "phone2Normalized": { "type": "string", "maxLength": 40 },
+        "deviceType": { "type": "string", "maxLength": 100 },
+        "deviceBrand": { "type": "string", "maxLength": 100 },
+        "deviceModel": { "type": "string", "maxLength": 120 },
+        "deviceSerial": { "type": "string", "maxLength": 120 },
+        "deviceSerialNormalized": { "type": "string", "maxLength": 120 },
+        "accessories": { "type": "string", "maxLength": 500 },
+        "externalRef": { "type": "string", "maxLength": 100 },
+        "receivedAt": { "type": "string", "maxLength": 64 },
+        "intakeCondition": { "type": "string", "maxLength": 1000 },
+        "agreedPickupDate": { "type": "integer" },
+        "initialEstimate": { "type": "number" },
+        "adjustment": { "type": "number" },
+        "adjustmentNote": { "type": "string", "maxLength": 500 },
+        "hasExplicitPrice": { "type": "boolean" },
+        "finalRequiredPrice": { "type": "number" },
+        "paidTotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["RECEIVED", "IN_REPAIR", "READY", "DELIVERED", "CANCELLED"], "maxLength": 20 },
+        "inspectionStartedAt": { "type": "string", "maxLength": 64 },
+        "repairCompletedAt": { "type": "string", "maxLength": 64 },
+        "deliveredAt": { "type": "string", "maxLength": 64 },
+        "deliveredLocalDate": { "type": "integer" },
+        "faultType": { "type": "string", "maxLength": 200 },
+        "repairDescription": { "type": "string", "maxLength": 2000 },
+        "technicianNotes": { "type": "string", "maxLength": 2000 },
+        "customerConfirmed": { "type": "boolean" },
+        "customerConfirmedAt": { "type": "string", "maxLength": 64 },
+        "varianceNote": { "type": "string", "maxLength": 500 },
+        "isWarranty": { "type": "boolean" },
+        "linkedRecordUuid": { "type": "string", "maxLength": 128 },
+        "warrantyDays": { "type": "integer" },
+        "warrantyNote": { "type": "string", "maxLength": 500 },
+        "lineItems": { "type": "array" },
+        "listPicks": { "type": "array" },
+        "notes": { "type": "array" },
+        "driveFolderId": { "type": "string", "maxLength": 200 },
+        "searchText": { "type": "string", "maxLength": 4000 },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "seq", "recordId", "customerName", "status", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "PaymentEntryDoc": {
+      "title": "PaymentEntryDoc",
+      "description": "Customer payment or refund linked to a service record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordUuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["PAYMENT", "REFUND"], "maxLength": 16 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["CASH", "TRANSFER", "WALLET", "CARD", "OTHER"], "maxLength": 16 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "paidAt": { "type": "string", "maxLength": 64 },
+        "paidLocalDate": { "type": "integer" },
+        "receivedByStaffUuid": { "type": "string", "maxLength": 128 },
+        "receivedByName": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 500 },
+        "voidedAt": { "type": "string", "maxLength": 64 },
+        "voidReason": { "type": "string", "maxLength": 500 },
+        "handoverUuid": { "type": "string", "maxLength": 128 },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "recordUuid", "type", "amount", "method", "paidAt", "paidLocalDate", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ExpenseDoc": {
+      "title": "ExpenseDoc",
+      "description": "Shop operating expense entry.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seq": { "type": "integer" },
+        "expenseNo": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "draftUuid": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "expenseLocalDate": { "type": "integer" },
+        "expenseAt": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 160 },
+        "categorySourceListUuid": { "type": "string", "maxLength": 128 },
+        "categorySourceItemUuid": { "type": "string", "maxLength": 128 },
+        "categorySourceListName": { "type": "string", "maxLength": 160 },
+        "categoryAttributesSnapshotJson": { "type": "string", "maxLength": 2000 },
+        "payee": { "type": "string", "maxLength": 160 },
+        "payeeStaffUuid": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "paidByKind": { "type": "string", "enum": ["STAFF", "MANAGER", "OWNER", "THIRD_PARTY"], "maxLength": 20 },
+        "paidByStaffUuid": { "type": "string", "maxLength": 128 },
+        "paidByName": { "type": "string", "maxLength": 120 },
+        "deductionPolicy": { "type": "string", "enum": ["OFFER", "HANDLED_SEPARATELY"], "maxLength": 32 },
+        "relatedRecordUuid": { "type": "string", "maxLength": 128 },
+        "deleteReason": { "type": "string", "maxLength": 500 },
+        "searchText": { "type": "string", "maxLength": 3000 },
+        "driveFolderId": { "type": "string", "maxLength": 200 },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "seq", "expenseNo", "amount", "expenseLocalDate", "expenseAt", "category", "paidByKind", "deductionPolicy", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "MediaMetaDoc": {
+      "title": "MediaMetaDoc",
+      "description": "Lightweight metadata and Google Drive file reference for photos, videos, and audio (no binary blobs).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerType": { "type": "string", "enum": ["RECORD", "EXPENSE"], "maxLength": 16 },
+        "ownerUuid": { "type": "string", "maxLength": 128 },
+        "draftUuid": { "type": "string", "maxLength": 128 },
+        "slot": { "type": "string", "maxLength": 32 },
+        "kind": { "type": "string", "enum": ["IMAGE", "VIDEO", "AUDIO"], "maxLength": 16 },
+        "label": { "type": "string", "maxLength": 200 },
+        "originalName": { "type": "string", "maxLength": 260 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "originalSize": { "type": "number" },
+        "processedSize": { "type": "number" },
+        "compressionResult": { "type": "string", "maxLength": 40 },
+        "compressionNote": { "type": "string", "maxLength": 300 },
+        "md5": { "type": "string", "maxLength": 128 },
+        "sha256": { "type": "string", "maxLength": 128 },
+        "durationSec": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "status": { "type": "string", "maxLength": 24 },
+        "waitReason": { "type": "string", "maxLength": 64 },
+        "driveFileId": { "type": "string", "maxLength": 200 },
+        "bytesUploaded": { "type": "number" },
+        "attempts": { "type": "integer" },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "audioConsentGiven": { "type": "boolean" },
+        "audioConsentAt": { "type": "string", "maxLength": 64 },
+        "uploadedAt": { "type": "string", "maxLength": 64 },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "ownerType", "slot", "kind", "originalName", "mimeType", "originalSize", "status", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CustomListDoc": {
+      "title": "CustomListDoc",
+      "description": "User-defined custom list definition.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["INFO", "PARTS", "LABOR", "MIXED", "EXPENSES"], "maxLength": 16 },
+        "sortOrder": { "type": "integer" },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "name", "role", "sortOrder", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ListFieldDoc": {
+      "title": "ListFieldDoc",
+      "description": "Field schema inside a custom list.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listUuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["TEXT", "NUMBER", "PRICE", "DATE", "SELECT"], "maxLength": 16 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "required": { "type": "boolean" },
+        "options": { "type": "array" },
+        "isPrimaryPrice": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "archivedAt": { "type": "string", "maxLength": 64 },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "listUuid", "type", "label", "required", "options", "isPrimaryPrice", "sortOrder", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ListItemDoc": {
+      "title": "ListItemDoc",
+      "description": "Item inside a custom list.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listUuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "sortOrder": { "type": "integer" },
+        "values": { "type": "object" },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "listUuid", "name", "sortOrder", "values", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "StaffMemberDoc": {
+      "title": "StaffMemberDoc",
+      "description": "Staff and payment collectors.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["OWNER", "MANAGER", "STAFF"], "maxLength": 16 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "name", "role", "active", "sortOrder", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "PartnerDoc": {
+      "title": "PartnerDoc",
+      "description": "Profit-sharing partner percentages.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "percentBp": { "type": "integer" },
+        "sortOrder": { "type": "integer" },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "name", "percentBp", "sortOrder", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "RecurringTemplateDoc": {
+      "title": "RecurringTemplateDoc",
+      "description": "Recurring monthly expense template.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "maxLength": 160 },
+        "payee": { "type": "string", "maxLength": 160 },
+        "paidByKind": { "type": "string", "enum": ["STAFF", "MANAGER", "OWNER", "THIRD_PARTY"], "maxLength": 20 },
+        "paidByStaffUuid": { "type": "string", "maxLength": 128 },
+        "paidByName": { "type": "string", "maxLength": 120 },
+        "deductionPolicy": { "type": "string", "enum": ["OFFER", "HANDLED_SEPARATELY"], "maxLength": 32 },
+        "dayOfMonth": { "type": "integer" },
+        "lastPostedYearMonth": { "type": "string", "maxLength": 16 },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "title", "amount", "category", "paidByKind", "deductionPolicy", "dayOfMonth", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "DistributionDoc": {
+      "title": "DistributionDoc",
+      "description": "Confirmed partner profit distribution settlement.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "confirmedAt": { "type": "string", "maxLength": 64 },
+        "startLocalDate": { "type": "integer" },
+        "endLocalDate": { "type": "integer" },
+        "expenseMode": { "type": "string", "enum": ["DEDUCTED", "NOT_DEDUCTED"], "maxLength": 20 },
+        "grossIncluded": { "type": "number" },
+        "expensesDeducted": { "type": "number" },
+        "netBase": { "type": "number" },
+        "isManualOverride": { "type": "boolean" },
+        "overrideNote": { "type": "string", "maxLength": 500 },
+        "statementAr": { "type": "string", "maxLength": 2000 },
+        "statementEn": { "type": "string", "maxLength": 2000 },
+        "partnerLines": { "type": "array" },
+        "paymentAllocations": { "type": "array" },
+        "expenseAllocations": { "type": "array" },
+        "status": { "type": "string", "enum": ["ACTIVE", "VOIDED"], "maxLength": 16 },
+        "voidedAt": { "type": "string", "maxLength": 64 },
+        "voidReason": { "type": "string", "maxLength": 500 },
+        "adjustedDeltaNote": { "type": "string", "maxLength": 500 },
+        "adjustedDeltaAmount": { "type": "number" },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "confirmedAt", "startLocalDate", "endLocalDate", "expenseMode", "grossIncluded", "expensesDeducted", "netBase", "status", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "HandoverDoc": {
+      "title": "HandoverDoc",
+      "description": "Cash handover record from collector to owner.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "collectorKey": { "type": "string", "maxLength": 128 },
+        "collectorName": { "type": "string", "maxLength": 120 },
+        "startLocalDate": { "type": "integer" },
+        "endLocalDate": { "type": "integer" },
+        "amount": { "type": "number" },
+        "paymentUuids": { "type": "array" },
+        "note": { "type": "string", "maxLength": 500 },
+        "revertedAt": { "type": "string", "maxLength": 64 },
+        "revision": { "type": "integer" },
+        "clientCreatedAt": { "type": "string", "maxLength": 64 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "collectorKey", "collectorName", "startLocalDate", "endLocalDate", "amount", "paymentUuids", "revision", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "AuditEventDoc": {
+      "title": "AuditEventDoc",
+      "description": "Immutable append-only audit trail entry.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "actingStaffUuid": { "type": "string", "maxLength": 128 },
+        "actingStaffName": { "type": "string", "maxLength": 120 },
+        "subjectType": { "type": "string", "maxLength": 32 },
+        "subjectUuid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 64 },
+        "detailsJson": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "uuid", "timestamp", "actingStaffName", "subjectType", "subjectUuid", "type", "detailsJson", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/shops/{ownerUid}": {
+      "schema": { "$ref": "#/entities/ShopRoot" },
+      "description": "Authenticated shop owner's root metadata, counters, and shared settings."
+    },
+    "/shops/{ownerUid}/records/{recordUuid}": {
+      "schema": { "$ref": "#/entities/ServiceRecordDoc" },
+      "description": "Service and device repair records belonging to the shop."
+    },
+    "/shops/{ownerUid}/payments/{paymentUuid}": {
+      "schema": { "$ref": "#/entities/PaymentEntryDoc" },
+      "description": "Payments and refunds associated with service records."
+    },
+    "/shops/{ownerUid}/expenses/{expenseUuid}": {
+      "schema": { "$ref": "#/entities/ExpenseDoc" },
+      "description": "Shop operating expenses."
+    },
+    "/shops/{ownerUid}/media/{mediaUuid}": {
+      "schema": { "$ref": "#/entities/MediaMetaDoc" },
+      "description": "Lightweight media metadata and Drive file IDs."
+    },
+    "/shops/{ownerUid}/customLists/{listUuid}": {
+      "schema": { "$ref": "#/entities/CustomListDoc" },
+      "description": "Custom lists for faults, pricing, and expense categories."
+    },
+    "/shops/{ownerUid}/listFields/{fieldUuid}": {
+      "schema": { "$ref": "#/entities/ListFieldDoc" },
+      "description": "Field definitions for custom lists."
+    },
+    "/shops/{ownerUid}/listItems/{itemUuid}": {
+      "schema": { "$ref": "#/entities/ListItemDoc" },
+      "description": "Items within custom lists."
+    },
+    "/shops/{ownerUid}/staff/{staffUuid}": {
+      "schema": { "$ref": "#/entities/StaffMemberDoc" },
+      "description": "Staff members and collectors."
+    },
+    "/shops/{ownerUid}/partners/{partnerUuid}": {
+      "schema": { "$ref": "#/entities/PartnerDoc" },
+      "description": "Profit-sharing partners."
+    },
+    "/shops/{ownerUid}/recurringTemplates/{tplUuid}": {
+      "schema": { "$ref": "#/entities/RecurringTemplateDoc" },
+      "description": "Recurring expense templates."
+    },
+    "/shops/{ownerUid}/distributions/{distUuid}": {
+      "schema": { "$ref": "#/entities/DistributionDoc" },
+      "description": "Confirmed partner profit distributions."
+    },
+    "/shops/{ownerUid}/handovers/{handoverUuid}": {
+      "schema": { "$ref": "#/entities/HandoverDoc" },
+      "description": "Collector cash handover records."
+    },
+    "/shops/{ownerUid}/auditEvents/{eventUuid}": {
+      "schema": { "$ref": "#/entities/AuditEventDoc" },
+      "description": "Immutable append-only audit log entries."
+    }
+  }
+}

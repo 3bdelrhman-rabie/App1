@@ -1,0 +1,924 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerUid) {
+      return isVerifiedUser() && isValidId(ownerUid) && request.auth.uid == ownerUid;
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isReqStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptStr(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isOptNum(val) {
+      return val == null || val is number;
+    }
+
+    function isOptInt(val) {
+      return val == null || val is int;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidShopSettings(s) {
+      return s is map &&
+        s.keys().hasAll([
+          'schemaVersion', 'wizardCompleted', 'shopName', 'shopAddress', 'shopPhones',
+          'receiptTerms', 'signatureLines', 'language', 'numerals', 'theme',
+          'currencyLabel', 'currencySymbol', 'currencyDecimals', 'currencySymbolPosition',
+          'timeZone', 'defaultCountryCode', 'defaultRecordSort',
+          'expectedOwnerEmail', 'linkedOwnerEmail', 'googleClientId',
+          'wifiOnlyThresholdMb', 'videoMaxHeight', 'removeAudioFromVideos',
+          'audioProfileKbps', 'photoLongEdgePx', 'mediaSoftLimitPerSlot',
+          'previewCacheCapMb', 'defaultExpenseHandling', 'earlierItemsToggleDefault',
+          'pdfPaperSize', 'pdfType', 'pdfLanguage', 'pdfIncludeTechNotes'
+        ]) &&
+        s.keys().hasOnly([
+          'schemaVersion', 'wizardCompleted', 'shopName', 'shopAddress', 'shopPhones',
+          'receiptTerms', 'signatureLines', 'language', 'numerals', 'theme',
+          'currencyLabel', 'currencySymbol', 'currencyDecimals', 'currencySymbolPosition',
+          'timeZone', 'defaultCountryCode', 'defaultRecordSort',
+          'expectedOwnerEmail', 'linkedOwnerEmail', 'googleClientId',
+          'wifiOnlyThresholdMb', 'videoMaxHeight', 'removeAudioFromVideos',
+          'audioProfileKbps', 'photoLongEdgePx', 'mediaSoftLimitPerSlot',
+          'previewCacheCapMb', 'defaultExpenseHandling', 'earlierItemsToggleDefault',
+          'pdfPaperSize', 'pdfType', 'pdfLanguage', 'pdfIncludeTechNotes'
+        ]) &&
+        s.schemaVersion is int &&
+        s.wizardCompleted is bool &&
+        isStr(s.shopName, 160) &&
+        isStr(s.shopAddress, 300) &&
+        isStr(s.shopPhones, 160) &&
+        isStr(s.receiptTerms, 1000) &&
+        isStr(s.signatureLines, 200) &&
+        (s.language == 'ar' || s.language == 'en') &&
+        (s.numerals == 'WESTERN' || s.numerals == 'ARABIC_INDIC') &&
+        (s.theme == 'LIGHT' || s.theme == 'DARK') &&
+        isStr(s.currencyLabel, 64) &&
+        isStr(s.currencySymbol, 16) &&
+        (s.currencyDecimals is int && s.currencyDecimals >= 0 && s.currencyDecimals <= 3) &&
+        (s.currencySymbolPosition == 'BEFORE' || s.currencySymbolPosition == 'AFTER') &&
+        isStr(s.timeZone, 80) &&
+        isStr(s.defaultCountryCode, 16) &&
+        (s.defaultRecordSort in ['DATE_DESC', 'DATE_ASC', 'CUSTOMER_ASC', 'DEVICE_ASC']) &&
+        isStr(s.expectedOwnerEmail, 200) &&
+        isOptStr(s.linkedOwnerEmail, 200) &&
+        isStr(s.googleClientId, 200) &&
+        s.wifiOnlyThresholdMb is number &&
+        (s.videoMaxHeight == 360 || s.videoMaxHeight == 480) &&
+        s.removeAudioFromVideos is bool &&
+        (s.audioProfileKbps == 24 || s.audioProfileKbps == 32 || s.audioProfileKbps == 48) &&
+        (s.photoLongEdgePx == 1280 || s.photoLongEdgePx == 1600 || s.photoLongEdgePx == 2048) &&
+        s.mediaSoftLimitPerSlot is int &&
+        s.previewCacheCapMb is int &&
+        (s.defaultExpenseHandling in ['ASK_EACH_TIME', 'DEDUCT', 'DO_NOT_DEDUCT']) &&
+        s.earlierItemsToggleDefault is bool &&
+        (s.pdfPaperSize in ['A4', 'A5', 'ROLL_80']) &&
+        (s.pdfType in ['INTAKE', 'FINAL']) &&
+        (s.pdfLanguage in ['AR', 'EN', 'BILINGUAL']) &&
+        s.pdfIncludeTechNotes is bool;
+    }
+
+    function isValidShopRoot(data, ownerUid) {
+      return data.keys().hasAll([
+          'ownerUid', 'schemaVersion', 'lastIssuedSeq', 'lastIssuedExpenseSeq',
+          'settings', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'schemaVersion', 'lastIssuedSeq', 'lastIssuedExpenseSeq',
+          'driveRootId', 'ownerPermissionId', 'settings', 'clientUpdatedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.schemaVersion is int &&
+        data.lastIssuedSeq is int && data.lastIssuedSeq >= 0 &&
+        data.lastIssuedExpenseSeq is int && data.lastIssuedExpenseSeq >= 0 &&
+        (!('driveRootId' in data) || isOptStr(data.driveRootId, 200)) &&
+        (!('ownerPermissionId' in data) || isOptStr(data.ownerPermissionId, 128)) &&
+        isValidShopSettings(data.settings) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceRecord(data, ownerUid, recordUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'seq', 'recordId', 'customerName', 'status',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'seq', 'recordId', 'draftUuid',
+          'customerName', 'customerNameNormalized', 'phone1', 'phone1Normalized',
+          'phone2', 'phone2Normalized', 'deviceType', 'deviceBrand', 'deviceModel',
+          'deviceSerial', 'deviceSerialNormalized', 'accessories', 'externalRef',
+          'receivedAt', 'intakeCondition', 'agreedPickupDate', 'initialEstimate',
+          'adjustment', 'adjustmentNote', 'hasExplicitPrice', 'finalRequiredPrice',
+          'paidTotal', 'status', 'inspectionStartedAt', 'repairCompletedAt',
+          'deliveredAt', 'deliveredLocalDate', 'faultType', 'repairDescription',
+          'technicianNotes', 'customerConfirmed', 'customerConfirmedAt', 'varianceNote',
+          'isWarranty', 'linkedRecordUuid', 'warrantyDays', 'warrantyNote',
+          'lineItems', 'listPicks', 'notes', 'driveFolderId', 'searchText',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == recordUuid &&
+        data.seq is int && data.seq >= 0 &&
+        isReqStr(data.recordId, 32) &&
+        (!('draftUuid' in data) || isOptStr(data.draftUuid, 128)) &&
+        isStr(data.customerName, 200) &&
+        isStr(data.customerNameNormalized, 200) &&
+        isStr(data.phone1, 40) &&
+        isStr(data.phone1Normalized, 40) &&
+        isStr(data.phone2, 40) &&
+        isStr(data.phone2Normalized, 40) &&
+        isStr(data.deviceType, 100) &&
+        isStr(data.deviceBrand, 100) &&
+        isStr(data.deviceModel, 120) &&
+        isStr(data.deviceSerial, 120) &&
+        isStr(data.deviceSerialNormalized, 120) &&
+        isStr(data.accessories, 500) &&
+        isStr(data.externalRef, 100) &&
+        isReqStr(data.receivedAt, 64) &&
+        isStr(data.intakeCondition, 1000) &&
+        (!('agreedPickupDate' in data) || isOptInt(data.agreedPickupDate)) &&
+        (!('initialEstimate' in data) || isOptNum(data.initialEstimate)) &&
+        data.adjustment is number &&
+        isStr(data.adjustmentNote, 500) &&
+        data.hasExplicitPrice is bool &&
+        (!('finalRequiredPrice' in data) || isOptNum(data.finalRequiredPrice)) &&
+        data.paidTotal is number &&
+        (data.status in ['RECEIVED', 'IN_REPAIR', 'READY', 'DELIVERED', 'CANCELLED']) &&
+        (!('inspectionStartedAt' in data) || isOptStr(data.inspectionStartedAt, 64)) &&
+        (!('repairCompletedAt' in data) || isOptStr(data.repairCompletedAt, 64)) &&
+        (!('deliveredAt' in data) || isOptStr(data.deliveredAt, 64)) &&
+        (!('deliveredLocalDate' in data) || isOptInt(data.deliveredLocalDate)) &&
+        isStr(data.faultType, 200) &&
+        isStr(data.repairDescription, 2000) &&
+        isStr(data.technicianNotes, 2000) &&
+        data.customerConfirmed is bool &&
+        (!('customerConfirmedAt' in data) || isOptStr(data.customerConfirmedAt, 64)) &&
+        isStr(data.varianceNote, 500) &&
+        data.isWarranty is bool &&
+        (!('linkedRecordUuid' in data) || isOptStr(data.linkedRecordUuid, 128)) &&
+        (!('warrantyDays' in data) || isOptInt(data.warrantyDays)) &&
+        isStr(data.warrantyNote, 500) &&
+        data.lineItems is list && data.lineItems.size() <= 50 &&
+        (data.lineItems.size() == 0 || data.lineItems[0] is map) &&
+        data.listPicks is list && data.listPicks.size() <= 30 &&
+        (data.listPicks.size() == 0 || data.listPicks[0] is map) &&
+        data.notes is list && data.notes.size() <= 50 &&
+        (data.notes.size() == 0 || data.notes[0] is map) &&
+        (!('driveFolderId' in data) || isOptStr(data.driveFolderId, 200)) &&
+        isStr(data.searchText, 4000) &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentEntry(data, ownerUid, paymentUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'recordUuid', 'type', 'amount', 'method',
+          'reference', 'paidAt', 'paidLocalDate', 'receivedByName', 'note',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'recordUuid', 'type', 'amount', 'method',
+          'reference', 'paidAt', 'paidLocalDate', 'receivedByStaffUuid', 'receivedByName',
+          'note', 'voidedAt', 'voidReason', 'handoverUuid',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == paymentUuid &&
+        isValidId(data.recordUuid) &&
+        (data.type == 'PAYMENT' || data.type == 'REFUND') &&
+        data.amount is number && data.amount > 0 &&
+        (data.method in ['CASH', 'TRANSFER', 'WALLET', 'CARD', 'OTHER']) &&
+        isStr(data.reference, 120) &&
+        isReqStr(data.paidAt, 64) &&
+        data.paidLocalDate is int &&
+        (!('receivedByStaffUuid' in data) || isOptStr(data.receivedByStaffUuid, 128)) &&
+        isStr(data.receivedByName, 120) &&
+        isStr(data.note, 500) &&
+        (!('voidedAt' in data) || isOptStr(data.voidedAt, 64)) &&
+        (!('voidReason' in data) || isOptStr(data.voidReason, 500)) &&
+        (!('handoverUuid' in data) || isOptStr(data.handoverUuid, 128)) &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, ownerUid, expenseUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'seq', 'expenseNo', 'amount', 'expenseLocalDate',
+          'expenseAt', 'category', 'categoryAttributesSnapshotJson', 'payee',
+          'note', 'reference', 'paidByKind', 'paidByName', 'deductionPolicy',
+          'searchText', 'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'seq', 'expenseNo', 'draftUuid', 'amount',
+          'expenseLocalDate', 'expenseAt', 'category', 'categorySourceListUuid',
+          'categorySourceItemUuid', 'categorySourceListName', 'categoryAttributesSnapshotJson',
+          'payee', 'payeeStaffUuid', 'note', 'reference', 'paidByKind', 'paidByStaffUuid',
+          'paidByName', 'deductionPolicy', 'relatedRecordUuid', 'deleteReason',
+          'searchText', 'driveFolderId', 'revision', 'clientCreatedAt', 'clientUpdatedAt',
+          'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == expenseUuid &&
+        data.seq is int && data.seq >= 0 &&
+        isReqStr(data.expenseNo, 32) &&
+        (!('draftUuid' in data) || isOptStr(data.draftUuid, 128)) &&
+        data.amount is number && data.amount > 0 &&
+        data.expenseLocalDate is int &&
+        isReqStr(data.expenseAt, 64) &&
+        isReqStr(data.category, 160) &&
+        (!('categorySourceListUuid' in data) || isOptStr(data.categorySourceListUuid, 128)) &&
+        (!('categorySourceItemUuid' in data) || isOptStr(data.categorySourceItemUuid, 128)) &&
+        (!('categorySourceListName' in data) || isOptStr(data.categorySourceListName, 160)) &&
+        isStr(data.categoryAttributesSnapshotJson, 2000) &&
+        isStr(data.payee, 160) &&
+        (!('payeeStaffUuid' in data) || isOptStr(data.payeeStaffUuid, 128)) &&
+        isStr(data.note, 1000) &&
+        isStr(data.reference, 120) &&
+        (data.paidByKind in ['STAFF', 'MANAGER', 'OWNER', 'THIRD_PARTY']) &&
+        (!('paidByStaffUuid' in data) || isOptStr(data.paidByStaffUuid, 128)) &&
+        isStr(data.paidByName, 120) &&
+        (data.deductionPolicy in ['OFFER', 'HANDLED_SEPARATELY']) &&
+        (!('relatedRecordUuid' in data) || isOptStr(data.relatedRecordUuid, 128)) &&
+        (!('deleteReason' in data) || isOptStr(data.deleteReason, 500)) &&
+        isStr(data.searchText, 3000) &&
+        (!('driveFolderId' in data) || isOptStr(data.driveFolderId, 200)) &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMediaMeta(data, ownerUid, mediaUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'ownerType', 'slot', 'kind', 'label',
+          'originalName', 'mimeType', 'originalSize', 'compressionResult',
+          'compressionNote', 'md5', 'sha256', 'status', 'bytesUploaded',
+          'attempts', 'audioConsentGiven', 'revision', 'clientCreatedAt',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'ownerType', 'ownerUuid', 'draftUuid', 'slot',
+          'kind', 'label', 'originalName', 'mimeType', 'originalSize',
+          'processedSize', 'compressionResult', 'compressionNote', 'md5', 'sha256',
+          'durationSec', 'width', 'height', 'status', 'waitReason', 'driveFileId',
+          'bytesUploaded', 'attempts', 'lastError', 'audioConsentGiven', 'audioConsentAt',
+          'uploadedAt', 'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == mediaUuid &&
+        (data.ownerType == 'RECORD' || data.ownerType == 'EXPENSE') &&
+        (!('ownerUuid' in data) || isOptStr(data.ownerUuid, 128)) &&
+        (!('draftUuid' in data) || isOptStr(data.draftUuid, 128)) &&
+        isReqStr(data.slot, 32) &&
+        (data.kind in ['IMAGE', 'VIDEO', 'AUDIO']) &&
+        isStr(data.label, 200) &&
+        isReqStr(data.originalName, 260) &&
+        isReqStr(data.mimeType, 120) &&
+        data.originalSize is number && data.originalSize >= 0 &&
+        (!('processedSize' in data) || isOptNum(data.processedSize)) &&
+        isReqStr(data.compressionResult, 40) &&
+        isStr(data.compressionNote, 300) &&
+        isStr(data.md5, 128) &&
+        isStr(data.sha256, 128) &&
+        (!('durationSec' in data) || isOptNum(data.durationSec)) &&
+        (!('width' in data) || isOptNum(data.width)) &&
+        (!('height' in data) || isOptNum(data.height)) &&
+        (data.status in ['COMPRESSING', 'PENDING', 'UPLOADING', 'UPLOADED', 'FAILED']) &&
+        (!('waitReason' in data) || isOptStr(data.waitReason, 64)) &&
+        (!('driveFileId' in data) || isOptStr(data.driveFileId, 200)) &&
+        data.bytesUploaded is number && data.bytesUploaded >= 0 &&
+        data.attempts is int && data.attempts >= 0 &&
+        (!('lastError' in data) || isOptStr(data.lastError, 500)) &&
+        data.audioConsentGiven is bool &&
+        (!('audioConsentAt' in data) || isOptStr(data.audioConsentAt, 64)) &&
+        (!('uploadedAt' in data) || isOptStr(data.uploadedAt, 64)) &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomList(data, ownerUid, listUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'name', 'role', 'sortOrder',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'name', 'role', 'sortOrder',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == listUuid &&
+        isReqStr(data.name, 160) &&
+        (data.role in ['INFO', 'PARTS', 'LABOR', 'MIXED', 'EXPENSES']) &&
+        data.sortOrder is int &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListField(data, ownerUid, fieldUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'listUuid', 'type', 'label', 'required',
+          'options', 'isPrimaryPrice', 'sortOrder',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'listUuid', 'type', 'label', 'required',
+          'options', 'isPrimaryPrice', 'sortOrder', 'archivedAt',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == fieldUuid &&
+        isValidId(data.listUuid) &&
+        (data.type in ['TEXT', 'NUMBER', 'PRICE', 'DATE', 'SELECT']) &&
+        isReqStr(data.label, 160) &&
+        data.required is bool &&
+        data.options is list && data.options.size() <= 50 &&
+        (data.options.size() == 0 || (data.options[0] is string && data.options[0].size() <= 120)) &&
+        data.isPrimaryPrice is bool &&
+        data.sortOrder is int &&
+        (!('archivedAt' in data) || isOptStr(data.archivedAt, 64)) &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidListItem(data, ownerUid, itemUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'listUuid', 'name', 'sortOrder', 'values',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'listUuid', 'name', 'sortOrder', 'values',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == itemUuid &&
+        isValidId(data.listUuid) &&
+        isReqStr(data.name, 200) &&
+        data.sortOrder is int &&
+        data.values is map && data.values.size() <= 50 &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data, ownerUid, staffUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'name', 'role', 'active', 'sortOrder',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'name', 'role', 'active', 'sortOrder',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == staffUuid &&
+        isReqStr(data.name, 120) &&
+        (data.role in ['OWNER', 'MANAGER', 'STAFF']) &&
+        data.active is bool &&
+        data.sortOrder is int &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPartner(data, ownerUid, partnerUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'name', 'percentBp', 'sortOrder',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'name', 'percentBp', 'sortOrder',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == partnerUuid &&
+        isReqStr(data.name, 120) &&
+        data.percentBp is int && data.percentBp >= 0 && data.percentBp <= 10000 &&
+        data.sortOrder is int &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecurringTemplate(data, ownerUid, tplUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'title', 'amount', 'category', 'payee',
+          'paidByKind', 'paidByName', 'deductionPolicy', 'dayOfMonth',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'title', 'amount', 'category', 'payee',
+          'paidByKind', 'paidByStaffUuid', 'paidByName', 'deductionPolicy',
+          'dayOfMonth', 'lastPostedYearMonth',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == tplUuid &&
+        isReqStr(data.title, 200) &&
+        data.amount is number && data.amount > 0 &&
+        isReqStr(data.category, 160) &&
+        isStr(data.payee, 160) &&
+        (data.paidByKind in ['STAFF', 'MANAGER', 'OWNER', 'THIRD_PARTY']) &&
+        (!('paidByStaffUuid' in data) || isOptStr(data.paidByStaffUuid, 128)) &&
+        isStr(data.paidByName, 120) &&
+        (data.deductionPolicy in ['OFFER', 'HANDLED_SEPARATELY']) &&
+        data.dayOfMonth is int && data.dayOfMonth >= 1 && data.dayOfMonth <= 28 &&
+        (!('lastPostedYearMonth' in data) || isOptStr(data.lastPostedYearMonth, 16)) &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDistribution(data, ownerUid, distUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'confirmedAt', 'startLocalDate', 'endLocalDate',
+          'expenseMode', 'grossIncluded', 'expensesDeducted', 'netBase',
+          'isManualOverride', 'overrideNote', 'statementAr', 'statementEn',
+          'partnerLines', 'paymentAllocations', 'expenseAllocations',
+          'status', 'adjustedDeltaAmount',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'confirmedAt', 'startLocalDate', 'endLocalDate',
+          'expenseMode', 'grossIncluded', 'expensesDeducted', 'netBase',
+          'isManualOverride', 'overrideNote', 'statementAr', 'statementEn',
+          'partnerLines', 'paymentAllocations', 'expenseAllocations',
+          'status', 'voidedAt', 'voidReason', 'adjustedDeltaNote', 'adjustedDeltaAmount',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == distUuid &&
+        isReqStr(data.confirmedAt, 64) &&
+        data.startLocalDate is int &&
+        data.endLocalDate is int &&
+        (data.expenseMode == 'DEDUCTED' || data.expenseMode == 'NOT_DEDUCTED') &&
+        data.grossIncluded is number &&
+        data.expensesDeducted is number &&
+        data.netBase is number &&
+        data.isManualOverride is bool &&
+        isStr(data.overrideNote, 500) &&
+        isStr(data.statementAr, 2000) &&
+        isStr(data.statementEn, 2000) &&
+        data.partnerLines is list && data.partnerLines.size() <= 20 &&
+        (data.partnerLines.size() == 0 || data.partnerLines[0] is map) &&
+        data.paymentAllocations is list && data.paymentAllocations.size() <= 500 &&
+        (data.paymentAllocations.size() == 0 || data.paymentAllocations[0] is map) &&
+        data.expenseAllocations is list && data.expenseAllocations.size() <= 500 &&
+        (data.expenseAllocations.size() == 0 || data.expenseAllocations[0] is map) &&
+        (data.status == 'ACTIVE' || data.status == 'VOIDED') &&
+        (!('voidedAt' in data) || isOptStr(data.voidedAt, 64)) &&
+        (!('voidReason' in data) || isOptStr(data.voidReason, 500)) &&
+        (!('adjustedDeltaNote' in data) || isOptStr(data.adjustedDeltaNote, 500)) &&
+        data.adjustedDeltaAmount is number &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHandover(data, ownerUid, handoverUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'collectorKey', 'collectorName',
+          'startLocalDate', 'endLocalDate', 'amount', 'paymentUuids', 'note',
+          'revision', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'collectorKey', 'collectorName',
+          'startLocalDate', 'endLocalDate', 'amount', 'paymentUuids', 'note',
+          'revertedAt', 'revision', 'clientCreatedAt', 'clientUpdatedAt', 'deletedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == handoverUuid &&
+        isReqStr(data.collectorKey, 128) &&
+        isReqStr(data.collectorName, 120) &&
+        data.startLocalDate is int &&
+        data.endLocalDate is int &&
+        data.amount is number &&
+        data.paymentUuids is list && data.paymentUuids.size() <= 500 &&
+        (data.paymentUuids.size() == 0 || isValidId(data.paymentUuids[0])) &&
+        isStr(data.note, 500) &&
+        (!('revertedAt' in data) || isOptStr(data.revertedAt, 64)) &&
+        data.revision is int && data.revision >= 1 &&
+        isReqStr(data.clientCreatedAt, 64) &&
+        isReqStr(data.clientUpdatedAt, 64) &&
+        (!('deletedAt' in data) || isOptStr(data.deletedAt, 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditEvent(data, ownerUid, eventUuid) {
+      return data.keys().hasAll([
+          'ownerUid', 'uuid', 'timestamp', 'actingStaffName',
+          'subjectType', 'subjectUuid', 'type', 'detailsJson', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'uuid', 'timestamp', 'actingStaffUuid', 'actingStaffName',
+          'subjectType', 'subjectUuid', 'type', 'detailsJson', 'createdAt'
+        ]) &&
+        data.ownerUid == ownerUid &&
+        data.uuid == eventUuid &&
+        isReqStr(data.timestamp, 64) &&
+        (!('actingStaffUuid' in data) || isOptStr(data.actingStaffUuid, 128)) &&
+        isReqStr(data.actingStaffName, 120) &&
+        isReqStr(data.subjectType, 32) &&
+        isReqStr(data.subjectUuid, 128) &&
+        isReqStr(data.type, 64) &&
+        isStr(data.detailsJson, 2000) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /shops/{ownerUid} {
+      allow get: if isOwner(ownerUid);
+      allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+      allow create: if isOwner(ownerUid) &&
+        isValidShopRoot(incoming(), ownerUid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(ownerUid) &&
+        isValidShopRoot(incoming(), ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        // Action: Update settings, drive metadata, or sequence counters
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastIssuedSeq', 'lastIssuedExpenseSeq', 'driveRootId',
+          'ownerPermissionId', 'settings', 'clientUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /records/{recordUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(recordUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(recordUuid) &&
+          isValidServiceRecord(incoming(), ownerUid, recordUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(recordUuid) &&
+          isValidServiceRecord(incoming(), ownerUid, recordUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().seq == existing().seq &&
+          incoming().recordId == existing().recordId &&
+          incoming().clientCreatedAt == existing().clientCreatedAt &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          // Action: Edit mutable record fields, status, pricing, notes, or soft-delete
+          !incoming().diff(existing()).affectedKeys().hasAny([
+            'ownerUid', 'uuid', 'seq', 'recordId', 'draftUuid', 'clientCreatedAt', 'createdAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(recordUuid);
+      }
+
+      match /payments/{paymentUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(paymentUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(paymentUuid) &&
+          isValidPaymentEntry(incoming(), ownerUid, paymentUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(paymentUuid) &&
+          isValidPaymentEntry(incoming(), ownerUid, paymentUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().recordUuid == existing().recordUuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          // Action: Edit payment, void payment, or update handover reference
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'amount', 'method', 'reference', 'paidAt', 'paidLocalDate',
+            'receivedByStaffUuid', 'receivedByName', 'note', 'voidedAt', 'voidReason',
+            'handoverUuid', 'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(paymentUuid);
+      }
+
+      match /expenses/{expenseUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(expenseUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(expenseUuid) &&
+          isValidExpense(incoming(), ownerUid, expenseUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(expenseUuid) &&
+          isValidExpense(incoming(), ownerUid, expenseUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          // Action: Edit expense details or soft-delete/restore
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'amount', 'expenseLocalDate', 'expenseAt', 'category',
+            'categorySourceListUuid', 'categorySourceItemUuid', 'categorySourceListName',
+            'categoryAttributesSnapshotJson', 'payee', 'payeeStaffUuid', 'note',
+            'reference', 'paidByKind', 'paidByStaffUuid', 'paidByName',
+            'deductionPolicy', 'relatedRecordUuid', 'deleteReason', 'searchText',
+            'driveFolderId', 'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(expenseUuid);
+      }
+
+      match /media/{mediaUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(mediaUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(mediaUuid) &&
+          isValidMediaMeta(incoming(), ownerUid, mediaUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(mediaUuid) &&
+          isValidMediaMeta(incoming(), ownerUid, mediaUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerUuid', 'status', 'waitReason', 'driveFileId', 'bytesUploaded',
+            'attempts', 'lastError', 'uploadedAt', 'revision', 'clientUpdatedAt',
+            'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(mediaUuid);
+      }
+
+      match /customLists/{listUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(listUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(listUuid) &&
+          isValidCustomList(incoming(), ownerUid, listUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(listUuid) &&
+          isValidCustomList(incoming(), ownerUid, listUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'sortOrder', 'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(listUuid);
+      }
+
+      match /listFields/{fieldUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(fieldUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(fieldUuid) &&
+          isValidListField(incoming(), ownerUid, fieldUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(fieldUuid) &&
+          isValidListField(incoming(), ownerUid, fieldUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'label', 'required', 'options', 'isPrimaryPrice', 'sortOrder',
+            'archivedAt', 'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(fieldUuid);
+      }
+
+      match /listItems/{itemUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(itemUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(itemUuid) &&
+          isValidListItem(incoming(), ownerUid, itemUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(itemUuid) &&
+          isValidListItem(incoming(), ownerUid, itemUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'sortOrder', 'values', 'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(itemUuid);
+      }
+
+      match /staff/{staffUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(staffUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(staffUuid) &&
+          isValidStaffMember(incoming(), ownerUid, staffUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(staffUuid) &&
+          isValidStaffMember(incoming(), ownerUid, staffUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'active', 'sortOrder', 'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(staffUuid);
+      }
+
+      match /partners/{partnerUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(partnerUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(partnerUuid) &&
+          isValidPartner(incoming(), ownerUid, partnerUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(partnerUuid) &&
+          isValidPartner(incoming(), ownerUid, partnerUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'percentBp', 'sortOrder', 'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(partnerUuid);
+      }
+
+      match /recurringTemplates/{tplUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(tplUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(tplUuid) &&
+          isValidRecurringTemplate(incoming(), ownerUid, tplUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(tplUuid) &&
+          isValidRecurringTemplate(incoming(), ownerUid, tplUuid) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'amount', 'category', 'payee', 'paidByKind', 'paidByStaffUuid',
+            'paidByName', 'deductionPolicy', 'dayOfMonth', 'lastPostedYearMonth',
+            'revision', 'clientUpdatedAt', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(tplUuid);
+      }
+
+      match /distributions/{distUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(distUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(distUuid) &&
+          isValidDistribution(incoming(), ownerUid, distUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(distUuid) &&
+          isValidDistribution(incoming(), ownerUid, distUuid) &&
+          existing().status != 'VOIDED' &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Void active distribution
+            (
+              incoming().status == 'VOIDED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'voidedAt', 'voidReason', 'revision', 'clientUpdatedAt', 'updatedAt'
+              ])
+            ) ||
+            // Action: Record post-distribution delta adjustment
+            (
+              incoming().status == 'ACTIVE' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'adjustedDeltaNote', 'adjustedDeltaAmount', 'revision', 'clientUpdatedAt', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isOwner(ownerUid) && isValidId(distUuid);
+      }
+
+      match /handovers/{handoverUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(handoverUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(handoverUuid) &&
+          isValidHandover(incoming(), ownerUid, handoverUuid) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(ownerUid) &&
+          isValidId(handoverUuid) &&
+          isValidHandover(incoming(), ownerUid, handoverUuid) &&
+          existing().revertedAt == null &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().uuid == existing().uuid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'revertedAt', 'revision', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(ownerUid) && isValidId(handoverUuid);
+      }
+
+      match /auditEvents/{eventUuid} {
+        allow get: if isOwner(ownerUid) && isValidId(eventUuid);
+        allow list: if isOwner(ownerUid) && existing().ownerUid == request.auth.uid;
+        allow create: if isOwner(ownerUid) &&
+          isValidId(eventUuid) &&
+          isValidAuditEvent(incoming(), ownerUid, eventUuid) &&
+          incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
